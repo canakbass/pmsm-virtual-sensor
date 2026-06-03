@@ -34,13 +34,13 @@ sensor become *virtual*.
 
 ## Headline results
 
-A single **decision tree** reaches ~100% R² on both targets and fits the
-microcontroller with room to spare:
+An Optuna-tuned **decision tree** reaches ~100% R² on both targets in **48 KB**
+of C — small enough for almost any microcontroller, an Arduino included:
 
 | Target | R²        | Mean abs. error |
 |--------|-----------|-----------------|
-| Speed  | **99.997 %** | 0.29 rpm     |
-| Torque | **99.990 %** | 0.10 Nm      |
+| Speed  | **99.99 %** | 0.73 rpm      |
+| Torque | **99.98 %** | 0.14 Nm       |
 
 <p align="center">
   <img src="results/tracking.png" width="850" alt="real vs predicted tracking"><br>
@@ -54,14 +54,17 @@ Six models were trained and benchmarked head to head. The interesting finding:
 **accuracy saturates** — every tree model is essentially perfect — so the real
 decision is about **on-device cost**, not R².
 
+All tree models were tuned with Optuna (see below). Numbers are on a 40k-sample
+held-out test set.
+
 | Model | R² speed | R² torque | MAE speed | Latency¹ | Flash (C) | Export | Fits ESP32? |
 |-------|:--------:|:---------:|:---------:|:--------:|:---------:|--------|:-----------:|
-| **DecisionTree** ⭐ | 99.997 % | 99.990 % | 0.29 rpm | **0.08 µs** | 208 KB | m2cgen `if/else` | ✅ |
-| 1D-CNN | 99.992 % | 99.989 % | 7.06 rpm | 0.43 µs | **19 KB** | baked weights | ✅ |
-| GradientBoosting | 99.994 % | 99.997 % | 2.08 rpm | 1.86 µs | — | not supported² | — |
-| RandomForest | 99.996 % | 99.997 % | 0.32 rpm | 9.92 µs | 16.9 MB | m2cgen `if/else` | ❌ too big |
-| ExtraTrees | 99.999 % | 99.998 % | 0.68 rpm | 7.88 µs | 14.0 MB | m2cgen `if/else` | ❌ too big |
-| Linear (baseline) | 96.20 % | 99.71 % | 274 rpm | 0.03 µs | 1 KB | m2cgen `if/else` | ✅ |
+| **DecisionTree** ⭐ | 99.99 % | 99.98 % | 0.73 rpm | **0.08 µs** | 48 KB | m2cgen `if/else` | ✅ |
+| 1D-CNN | 99.99 % | 99.99 % | 7.06 rpm | 0.62 µs | **19 KB** | baked weights | ✅ |
+| GradientBoosting | 100.00 % | 100.00 % | 0.46 rpm | 3.80 µs | — | not supported² | — |
+| RandomForest | 100.00 % | 100.00 % | 0.31 rpm | 7.85 µs | 17.7 MB | m2cgen `if/else` | ❌ too big |
+| ExtraTrees | 100.00 % | 100.00 % | 0.68 rpm | 7.86 µs | 14.0 MB | m2cgen `if/else` | ❌ too big |
+| Linear (baseline) | 96.20 % | 99.71 % | 274 rpm | 0.02 µs | 1 KB | m2cgen `if/else` | ✅ |
 
 <sub>¹ Median host inference time per sample — a *relative* indicator, not the
 ESP32 figure. ² m2cgen 0.10 cannot transpile `GradientBoostingRegressor`.</sub>
@@ -78,6 +81,25 @@ boosting can't be transpiled by m2cgen, and the linear baseline is too coarse on
 speed. The decision tree wins on every axis that matters for deployment, so it is
 the production model. The 1D-CNN is exported too (as a baked-weight MLP, no
 TensorFlow Lite Micro) and flashed alongside it for an honest on-device comparison.
+
+## Tuning the tree with Optuna
+
+Because the real objective is *accuracy per kilobyte*, the deciding model is
+tuned with a **multi-objective** Optuna study — maximise the worst-target R²
+**and** minimise the transpiled C size — then we take the **knee** of the Pareto
+front: the leanest tree that is still essentially perfect.
+
+<p align="center">
+  <img src="results/tuning_decisiontree_pareto.png" width="680" alt="decision tree Pareto front"><br>
+  <em>Accuracy rockets up with the first few KB and then flatlines. The knee
+  (★) is a depth-8 tree that scores ~100% R² in just 48 KB.</em>
+</p>
+
+Tuning shrank the production tree from a hand-picked **208 KB** (depth 10) to a
+Pareto-optimal **48 KB** (depth 8) with no loss in accuracy, and also refreshed
+the random-forest and gradient-boosting hyper-parameters used in the table.
+Run it with `python -m src.tune`; the results are cached in
+`results/tuned_params.json` and picked up automatically by the next training run.
 
 ## How it works end to end
 
@@ -101,7 +123,10 @@ pip install -r requirements.txt
 
 # 2. get the dataset (see data/README.md) and drop it in data/measures_v2.csv
 
-# 3. train every model, benchmark, render plots, export the winner to C
+# 3. (optional) tune hyper-parameters with Optuna -> results/tuned_params.json
+python -m src.tune
+
+# 4. train every model, benchmark, render plots, export the winner to C
 python -m src.train
 
 # 4. (optional) prove the exported CNN C matches the trained network
@@ -130,6 +155,7 @@ the Arduino IDE / PlatformIO and flash it. Expected serial output is in
 │   ├── export_c.py          #   trees  -> C via m2cgen
 │   ├── export_cnn.py        #   1D-CNN -> C with baked weights
 │   ├── plots.py             #   figures
+│   ├── tune.py              #   Optuna hyperparameter tuning
 │   ├── train.py             #   end-to-end entry point
 │   └── verify.py            #   checks exported C == trained model
 ├── firmware/

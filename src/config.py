@@ -39,6 +39,18 @@ PLOT_WINDOW = 150
 # which models would even fit on the device in the comparison table.
 FLASH_BUDGET_KB = 1024
 
+# --- Hyperparameter tuning (Optuna) -----------------------------------------
+# Tuning runs on a smaller slice for speed; the winning params are then used by
+# the full pipeline. Tuned params are cached in results/tuned_params.json and
+# auto-loaded by src/models.py when present.
+TUNE_SAMPLE_ROWS = 60_000
+TUNE_TRIALS = {"DecisionTree": 60, "RandomForest": 25, "GradientBoosting": 15}
+TUNED_PARAMS_PATH = RESULTS_DIR / "tuned_params.json"
+# Hard safety minimum on the *worst* target's R². The deploy tree is picked at
+# the Pareto knee (best accuracy-per-KB); this floor only stops the knee from
+# ever landing on a tree that is too coarse on torque.
+TUNE_R2_FLOOR = 0.999
+
 # --- Chosen production model -------------------------------------------------
 # The model that is actually transpiled to C and flashed onto the ESP32.
 # A single decision tree is the sweet spot here: ~100% R² on both targets, the

@@ -13,6 +13,8 @@ choosing a microcontroller-friendly model.
 """
 from __future__ import annotations
 
+import json
+
 import numpy as np
 from sklearn.ensemble import (
     ExtraTreesRegressor,
@@ -29,6 +31,16 @@ from . import config
 C_EXPORTABLE = {"Linear", "DecisionTree", "RandomForest", "ExtraTrees", "GradientBoosting"}
 
 
+def _load_tuned() -> dict:
+    """Load Optuna-tuned hyperparameters if `python -m src.tune` has run."""
+    if config.TUNED_PARAMS_PATH.exists():
+        try:
+            return json.loads(config.TUNED_PARAMS_PATH.read_text(encoding="utf-8")).get("params", {})
+        except (json.JSONDecodeError, OSError):
+            return {}
+    return {}
+
+
 def build_sklearn_models() -> dict:
     """Return a fresh dict of name -> untrained multi-output estimator.
 
@@ -36,16 +48,24 @@ def build_sklearn_models() -> dict:
     microcontroller with a few hundred KB of RAM, not a server.
     """
     rs = config.RANDOM_STATE
+    tuned = _load_tuned()
+
+    # Sensible defaults; overridden by Optuna results when available.
+    dt = {"max_depth": 10}
+    rf = {"n_estimators": 30, "max_depth": 12}
+    gb = {"n_estimators": 60, "max_depth": 4, "learning_rate": 0.15}
+    dt.update(tuned.get("DecisionTree", {}))
+    rf.update(tuned.get("RandomForest", {}))
+    gb.update(tuned.get("GradientBoosting", {}))
+
     return {
         # Naive linear baseline — shows how far a trivial model gets us.
         "Linear": LinearRegression(),
-        # Single tree — our production choice. Depth 10 keeps the transpiled C
-        # compact while still reaching ~100% R² on both targets.
-        "DecisionTree": DecisionTreeRegressor(max_depth=10, random_state=rs),
+        # Single tree — our production choice. Shallow/pruned enough that the
+        # transpiled C stays compact while still reaching ~100% R².
+        "DecisionTree": DecisionTreeRegressor(random_state=rs, **dt),
         # Bagged trees — strong accuracy, natively multi-output.
-        "RandomForest": RandomForestRegressor(
-            n_estimators=30, max_depth=12, n_jobs=-1, random_state=rs
-        ),
+        "RandomForest": RandomForestRegressor(n_jobs=-1, random_state=rs, **rf),
         # Extremely randomised trees — often as good as RF, cheaper to fit.
         "ExtraTrees": ExtraTreesRegressor(
             n_estimators=30, max_depth=12, n_jobs=-1, random_state=rs
@@ -53,9 +73,7 @@ def build_sklearn_models() -> dict:
         # Boosted trees — best accuracy/size trade-off in our experiments.
         # GradientBoosting is single-output, so wrap it for the two targets.
         "GradientBoosting": MultiOutputRegressor(
-            GradientBoostingRegressor(
-                n_estimators=60, max_depth=4, learning_rate=0.15, random_state=rs
-            )
+            GradientBoostingRegressor(random_state=rs, **gb)
         ),
     }
 

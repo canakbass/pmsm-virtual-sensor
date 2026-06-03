@@ -1,0 +1,28 @@
+{
+  "tune_sample_rows": 60000,
+  "r2_floor": 0.999,
+  "params": {
+    "DecisionTree": {
+      "max_depth": 8,
+      "min_samples_leaf": 4,
+      "min_samples_split": 24
+    },
+    "RandomForest": {
+      "n_estimators": 54,
+      "max_depth": 11,
+      "min_samples_leaf": 1,
+      "max_features": 1.0
+    },
+    "GradientBoosting": {
+      "n_estimators": 75,
+      "max_depth": 5,
+      "learning_rate": 0.1618509290001068,
+      "subsample": 0.8795975452591109
+    }
+  },
+  "validation_r2": {
+    "DecisionTree": 0.9998262572857719,
+    "RandomForest": 0.999982186254313,
+    "GradientBoosting": 0.9999888402849157
+  }
+}

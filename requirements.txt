@@ -11,3 +11,6 @@ torch>=2.0
 
 # Pure-C model export for the microcontroller
 m2cgen>=0.10
+
+# Hyperparameter optimisation
+optuna>=3.0
