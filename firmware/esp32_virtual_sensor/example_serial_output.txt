@@ -1,6 +1,7 @@
-Expected serial output @ 115200 baud  (ESP32-WROOM-32, 240 MHz)
-Predictions reproduced on host from the exported C; the per-call timings are
-typical values measured for this model size on an ESP32 (illustrative).
+Expected predictions @ 115200 baud
+Generated on a PC from the exported C headers (firmware/host_check). The timing
+column is left blank because no device log has been recorded yet; the sketch
+prints the real micros() value there.
 
 ===================================================================
  PMSM Virtual Sensor on ESP32  —  Decision Tree vs 1D-CNN
@@ -8,32 +9,32 @@ typical values measured for this model size on an ESP32 (illustrative).
 
 Sample 1  in={-0.61, 0.34, 0.01, -0.54}
   GROUND TRUTH speed=     0.0 rpm  torque=    0.48 Nm   (test-bench reference)
-  DecisionTree speed=     0.3 rpm  torque=    0.62 Nm   err(s/t)=   0.3 /  0.14   t=   2 us
-  1D-CNN       speed=    53.7 rpm  torque=    0.82 Nm   err(s/t)=  53.7 /  0.34   t=  38 us
+  DecisionTree speed=     0.0 rpm  torque=    0.74 Nm   err(s/t)=   0.0 /  0.26   t=   - us
+  1D-CNN       speed=    53.7 rpm  torque=    0.82 Nm   err(s/t)=  53.7 /  0.34   t=   - us
 
 Sample 2  in={-2.00, 1.10, -0.42, 97.31}
   GROUND TRUTH speed=  2000.0 rpm  torque=   -0.06 Nm   (test-bench reference)
-  DecisionTree speed=  2000.0 rpm  torque=   -0.20 Nm   err(s/t)=   0.0 /  0.14   t=   2 us
-  1D-CNN       speed=  2002.6 rpm  torque=   -0.55 Nm   err(s/t)=   2.6 /  0.49   t=  37 us
+  DecisionTree speed=  2000.1 rpm  torque=   -0.08 Nm   err(s/t)=   0.1 /  0.02   t=   - us
+  1D-CNN       speed=  2002.6 rpm  torque=   -0.55 Nm   err(s/t)=   2.6 /  0.49   t=   - us
 
 Sample 3  in={-2.00, 1.10, 1.47, 4.17}
   GROUND TRUTH speed=   100.0 rpm  torque=    0.28 Nm   (test-bench reference)
-  DecisionTree speed=   100.0 rpm  torque=    0.22 Nm   err(s/t)=   0.0 /  0.06   t=   2 us
-  1D-CNN       speed=   100.3 rpm  torque=    0.12 Nm   err(s/t)=   0.3 /  0.16   t=  38 us
+  DecisionTree speed=   100.0 rpm  torque=    0.22 Nm   err(s/t)=   0.0 /  0.06   t=   - us
+  1D-CNN       speed=   100.3 rpm  torque=    0.12 Nm   err(s/t)=   0.3 /  0.16   t=   - us
 
 Sample 4  in={-43.50, 132.58, -5.38, 7.62}
   GROUND TRUTH speed=   100.0 rpm  torque=  103.69 Nm   (test-bench reference)
-  DecisionTree speed=   100.0 rpm  torque=  103.55 Nm   err(s/t)=   0.0 /  0.14   t=   2 us
-  1D-CNN       speed=    99.8 rpm  torque=  103.11 Nm   err(s/t)=   0.2 /  0.58   t=  39 us
+  DecisionTree speed=   100.0 rpm  torque=  103.44 Nm   err(s/t)=   0.0 /  0.25   t=   - us
+  1D-CNN       speed=    99.8 rpm  torque=  103.11 Nm   err(s/t)=   0.2 /  0.58   t=   - us
 
 Sample 5  in={-43.51, 132.62, -5.38, 7.65}
   GROUND TRUTH speed=   100.0 rpm  torque=  103.66 Nm   (test-bench reference)
-  DecisionTree speed=   100.0 rpm  torque=  103.55 Nm   err(s/t)=   0.0 /  0.11   t=   2 us
-  1D-CNN       speed=   100.3 rpm  torque=  103.14 Nm   err(s/t)=   0.3 /  0.52   t=  38 us
+  DecisionTree speed=   100.0 rpm  torque=  103.44 Nm   err(s/t)=   0.0 /  0.22   t=   - us
+  1D-CNN       speed=   100.3 rpm  torque=  103.14 Nm   err(s/t)=   0.3 /  0.52   t=   - us
 
 Sample 6  in={-43.51, 132.62, -22.06, 23.65}
   GROUND TRUTH speed=   500.0 rpm  torque=  103.34 Nm   (test-bench reference)
-  DecisionTree speed=   500.0 rpm  torque=  103.31 Nm   err(s/t)=   0.0 /  0.03   t=   2 us
-  1D-CNN       speed=   501.6 rpm  torque=  103.04 Nm   err(s/t)=   1.6 /  0.30   t=  39 us
+  DecisionTree speed=   500.0 rpm  torque=  103.44 Nm   err(s/t)=   0.0 /  0.10   t=   - us
+  1D-CNN       speed=   501.6 rpm  torque=  103.04 Nm   err(s/t)=   1.6 /  0.30   t=   - us
 
 --- cycle complete, repeating ---

@@ -34,7 +34,15 @@ monitor_speed = 115200
 
 The sketch feeds six real test-bench samples through both models and prints a
 comparison with the ground-truth values. See
-[`example_serial_output.txt`](example_serial_output.txt) for the expected log.
+[`example_serial_output.txt`](example_serial_output.txt) for the expected
+predictions (generated on a PC from the same headers; no device log is included).
+
+To check the headers without a board, run from the repo root:
+
+```bash
+gcc -std=c99 -O2 -Ifirmware/esp32_virtual_sensor \
+    firmware/host_check/host_check.c -o host_check -lm && ./host_check
+```
 
 ## Using it on a live motor
 
@@ -48,5 +56,5 @@ double torque = predict_torque(in);       // Nm
 ```
 
 That's the whole point of the project: the inverter already measures these four
-signals, so the model gives you speed and torque **for free** — no encoder, no
-torque transducer.
+signals. Note that the Park transform itself needs the rotor angle, so a drive
+without an encoder still needs a sensorless angle estimator upstream.

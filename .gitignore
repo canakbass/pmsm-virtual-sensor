@@ -26,3 +26,5 @@ Thumbs.db
 # ---- PlatformIO / Arduino build ----
 firmware/**/.pio/
 firmware/**/build/
+host_check
+!firmware/host_check/
