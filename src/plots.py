@@ -30,7 +30,7 @@ def plot_tracking(y_true, y_pred, target_names, out_path: Path, window=config.PL
         ax.set_title(f"{name} — real vs. predicted")
         ax.legend(loc="upper right")
 
-    axes[-1].set_xlabel("Sample (test set)")
+    axes[-1].set_xlabel("Sample (2 Hz, contiguous window)")
     fig.tight_layout()
     fig.savefig(out_path)
     plt.close(fig)

@@ -1,7 +1,7 @@
 <h1 align="center">PMSM Virtual Sensor 🌀⚡</h1>
 
 <p align="center">
-  <b>Estimate a motor's speed &amp; torque from its electrical signals — no encoder, no torque transducer.</b><br>
+  <b>Estimate a motor's speed &amp; torque from its electrical signals — a software stand-in for the speed and torque sensors.</b><br>
   A TinyML pipeline that trains, benchmarks and ships a model to an ESP32.
 </p>
 
@@ -24,9 +24,8 @@ electrical quantities every control cycle — the d/q-axis currents and voltages
 torque transducer.
 
 This project trains a machine-learning model that maps the cheap electrical
-signals to the expensive mechanical ones, then compiles it down to a few hundred
-KB of dependency-free C so it runs on a **$5 ESP32**. The encoder and torque
-sensor become *virtual*.
+signals to the expensive mechanical ones, then exports it as dependency-free C
+(48 KB of source, about 10 KB of compiled code) for an **ESP32**.
 
 ```
 {i_d, i_q, u_d, u_q}  ──►  [ model on ESP32 ]  ──►  { speed (rpm), torque (Nm) }
@@ -34,18 +33,28 @@ sensor become *virtual*.
 
 ## Headline results
 
-An Optuna-tuned **decision tree** reaches ~100% R² on both targets in **48 KB**
-of C — small enough for almost any microcontroller, an Arduino included:
+An Optuna-tuned **decision tree**, exported as **48 KB** of C source (about
+10 KB of machine code on the ESP32), on a **random 80/20 row split** of the
+first 200,000 rows:
 
 | Target | R²        | Mean abs. error |
 |--------|-----------|-----------------|
 | Speed  | **99.99 %** | 0.73 rpm      |
 | Torque | **99.98 %** | 0.14 Nm       |
 
+> **Read these numbers with care.** The data is a 2 Hz time series and the split
+> is random over rows, so nearly identical neighbouring samples sit in both the
+> training and the test set. The scores show how well the model reproduces
+> *these* sessions of *this* motor; they are not evidence of the same accuracy
+> on an unseen session. `python -m src.check_split` holds out whole sessions
+> (`profile_id`) instead; that result has not been recorded in this repo yet.
+
 <p align="center">
   <img src="results/tracking.png" width="850" alt="real vs predicted tracking"><br>
-  <em>Virtual sensor (dashed) tracking the test-bench sensors (black) through a
-  6000→100 rpm speed drop and a 0→103 Nm torque step.</em>
+  <em>Virtual sensor (dashed) and test-bench sensors (black) through a 6000→100 rpm
+  speed drop and a 0→103 Nm torque step. This contiguous window lies inside the
+  200,000 sampled rows, so about 80% of its points were training data; it is an
+  illustration, not a held-out test.</em>
 </p>
 
 ## Why a decision tree? (the model bake-off)
@@ -54,10 +63,10 @@ Six models were trained and benchmarked head to head. The interesting finding:
 **accuracy saturates** — every tree model is essentially perfect — so the real
 decision is about **on-device cost**, not R².
 
-All tree models were tuned with Optuna (see below). Numbers are on a 40k-sample
-held-out test set.
+The decision tree, random forest and gradient boosting were tuned with Optuna (see
+below). Numbers are on 40k randomly chosen rows (same caveat as above).
 
-| Model | R² speed | R² torque | MAE speed | Latency¹ | Flash (C) | Export | Fits ESP32? |
+| Model | R² speed | R² torque | MAE speed | Latency¹ | C source³ | Export | Fits ESP32? |
 |-------|:--------:|:---------:|:---------:|:--------:|:---------:|--------|:-----------:|
 | **DecisionTree** ⭐ | 99.99 % | 99.98 % | 0.73 rpm | **0.08 µs** | 48 KB | m2cgen `if/else` | ✅ |
 | 1D-CNN | 99.99 % | 99.99 % | 7.06 rpm | 0.62 µs | **19 KB** | baked weights | ✅ |
@@ -67,19 +76,27 @@ held-out test set.
 | Linear (baseline) | 96.20 % | 99.71 % | 274 rpm | 0.02 µs | 1 KB | m2cgen `if/else` | ✅ |
 
 <sub>¹ Median host inference time per sample — a *relative* indicator, not the
-ESP32 figure. ² m2cgen 0.10 cannot transpile `GradientBoostingRegressor`.</sub>
+ESP32 figure. ² m2cgen 0.10 cannot transpile `GradientBoostingRegressor`.
+³ Size of the generated source text, not of the compiled code. Compiled with
+`xtensa-esp32-elf-gcc -Os`, the tree pair is 10.0 KB and the CNN 5.1 KB; the
+whole sketch takes 286 KB (21 %) of the default app partition. The forests were
+not compiled; "too big" is judged on source size against a 1 MB budget.</sub>
+
+The table scores one two-output tree, while the firmware ships two single-output
+trees with the same hyper-parameters, so the shipped pair can differ slightly
+from the table.
 
 <p align="center">
   <img src="results/accuracy_vs_cost.png" width="720" alt="accuracy vs cost"><br>
   <em>Top-left is best. The decision tree gives near-perfect accuracy at the
-  lowest cost; the random forests are just as accurate but produce 14–17 MB of C
-  that will never fit the flash.</em>
+  lowest cost of the tree models; the random forests are slightly more accurate but
+  produce 14–18 MB of C source.</em>
 </p>
 
 **Verdict:** the random forests are accurate but too large to flash, gradient
 boosting can't be transpiled by m2cgen, and the linear baseline is too coarse on
-speed. The decision tree wins on every axis that matters for deployment, so it is
-the production model. The 1D-CNN is exported too (as a baked-weight MLP, no
+speed. The decision tree is the fastest of the accurate models and beats the CNN on
+MAE, so it is the production model; the CNN is the smaller of the two. The 1D-CNN is exported too (as a baked-weight MLP, no
 TensorFlow Lite Micro) and flashed alongside it for an honest on-device comparison.
 
 ## Tuning the tree with Optuna
@@ -96,7 +113,8 @@ front: the leanest tree that is still essentially perfect.
 </p>
 
 Tuning shrank the production tree from a hand-picked **208 KB** (depth 10) to a
-Pareto-optimal **48 KB** (depth 8) with no loss in accuracy, and also refreshed
+Pareto-optimal **48 KB** (depth 8). The price is a somewhat larger error (speed MAE
+0.29 → 0.73 rpm, torque MAE 0.10 → 0.14 Nm). Tuning also refreshed
 the random-forest and gradient-boosting hyper-parameters used in the table.
 Run it with `python -m src.tune`; the results are cached in
 `results/tuned_params.json` and picked up automatically by the next training run.
@@ -129,8 +147,11 @@ python -m src.tune
 # 4. train every model, benchmark, render plots, export the winner to C
 python -m src.train
 
-# 4. (optional) prove the exported CNN C matches the trained network
+# 5. (optional) check the CNN exporter's arithmetic against PyTorch
 python -m src.verify
+
+# 6. (optional) random split vs. whole held-out sessions
+python -m src.check_split
 ```
 
 `python -m src.train` writes:
@@ -139,8 +160,16 @@ python -m src.verify
 - `models/best_model.pkl` — the fitted decision tree
 - `firmware/esp32_virtual_sensor/` — `model_speed.h`, `model_torque.h`, `model_cnn.h`
 
+The exported headers are committed, so the C code can be tried without the dataset
+or a board:
+
+```bash
+gcc -std=c99 -O2 -Ifirmware/esp32_virtual_sensor \
+    firmware/host_check/host_check.c -o host_check -lm && ./host_check
+```
+
 Then open [`firmware/esp32_virtual_sensor/`](firmware/esp32_virtual_sensor/) in
-the Arduino IDE / PlatformIO and flash it. Expected serial output is in
+the Arduino IDE / PlatformIO and flash it. The expected predictions are in
 [`example_serial_output.txt`](firmware/esp32_virtual_sensor/example_serial_output.txt).
 
 ## Repository layout
@@ -157,9 +186,11 @@ the Arduino IDE / PlatformIO and flash it. Expected serial output is in
 │   ├── plots.py             #   figures
 │   ├── tune.py              #   Optuna hyperparameter tuning
 │   ├── train.py             #   end-to-end entry point
-│   └── verify.py            #   checks exported C == trained model
+│   ├── verify.py            #   checks the CNN exporter's arithmetic
+│   └── check_split.py       #   random split vs. held-out sessions
 ├── firmware/
-│   └── esp32_virtual_sensor/   # Arduino sketch + generated headers
+│   ├── esp32_virtual_sensor/   # Arduino sketch + generated headers
+│   └── host_check/             # runs the headers on a PC with gcc
 ├── notebooks/               # walkthrough notebook
 ├── results/                 # metrics, comparison table, plots
 ├── data/                    # dataset goes here (not committed)
@@ -177,13 +208,20 @@ measure them in the field.
 
 ## Notes & honest caveats
 
-- The dataset values are pre-normalised by its authors; the tree models need no
+- **Not a replacement for the rotor-position sensor.** `i_d, i_q, u_d, u_q` come
+  from the Park transform, which needs the rotor angle. A drive that already has
+  an encoder angle also has its speed; without one, a sensorless angle estimator
+  must run first. Torque is the more useful output here.
+- **One motor, one bench, steady 2 Hz data.** Nothing here was tested on another
+  motor, on fast transients or on a live drive, and no ESP32 run is recorded in
+  the repo (the sketch compiles for `esp32:esp32:esp32`).
+- The dataset is in physical units (A, V, rpm, Nm); the tree models need no
   scaling. The 1D-CNN standardises internally and bakes those statistics into
   its C header.
 - Reported latencies are host CPU figures for *ranking* the models. The firmware
   measures real `micros()` on the ESP32.
-- Speed/torque are near-deterministic functions of the d/q signals for this
-  bench, which is why R² saturates so high — the engineering story here is about
+- Speed/torque are close to deterministic functions of the d/q signals for this
+  bench, which together with the random split explains why R² saturates — the engineering story here is about
   **footprint and deployability**, not squeezing the last 0.1% of accuracy.
 
 ## License

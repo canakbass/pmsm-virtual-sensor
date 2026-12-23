@@ -30,9 +30,10 @@ magnet synchronous motor (PMSM) mounted on a test bench.
 | Target | `motor_speed` | rpm  | Rotor speed (test-bench encoder)         |
 | Target | `torque`      | Nm   | Shaft torque (test-bench torque sensor)  |
 
-The remaining columns (temperatures, `profile_id`, etc.) are ignored — the goal
+`profile_id` identifies the measurement session and is only used by
+`src/check_split.py`. The temperature columns are ignored — the goal
 is to **replace the physical speed/torque sensors** with a model that only sees
 the electrical signals an inverter already measures.
 
-> All values in the dataset are already normalised/standardised by the dataset
-> authors, so no extra scaling is required for the tree models.
+> `measures_v2.csv` is in physical units (A, V, rpm, Nm). Tree models need no
+> scaling; the 1D-CNN standardises its inputs and outputs internally.

@@ -38,6 +38,11 @@ def load_dataset(
 ) -> Dataset:
     """Load the PMSM CSV and return a deterministic train/test split.
 
+    The split is a random split over *rows* of a 2 Hz time series, so
+    neighbouring, nearly identical rows land on both sides and the scores are
+    optimistic for unseen sessions. `python -m src.check_split` measures the
+    difference against holding out whole `profile_id` sessions.
+
     Only the four electrical features and two mechanical targets are kept; the
     temperature channels are intentionally dropped because the inverter cannot
     measure them in the field.

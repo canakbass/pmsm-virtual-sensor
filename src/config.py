@@ -54,8 +54,8 @@ TUNE_R2_FLOOR = 0.999
 # --- Chosen production model -------------------------------------------------
 # The model that is actually transpiled to C and flashed onto the ESP32.
 # A single decision tree is the sweet spot here: ~100% R² on both targets, the
-# smallest footprint of all candidates (~140 KB of C — fits even an Arduino),
-# and the lowest latency (pure if/else, no ensemble averaging at runtime).
+# smallest footprint of the tree models (48 KB of C source, ~10 KB compiled for
+# the ESP32), and the lowest latency of them (pure if/else, no ensemble averaging at runtime).
 DEPLOY_MODEL = "DecisionTree"
 
 
